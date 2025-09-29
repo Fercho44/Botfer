@@ -1,0 +1,52 @@
+# ============================================
+#  FP Bot AutoTrade (Railway Ready)
+#  Autor: Fercho & GPT Manager
+#  Versión: 1.0
+# ============================================
+
+from iqoptionapi.stable_api import IQ_Option
+import time, os
+
+# ===== CONFIGURACIÓN =====
+EMAIL = "luisf.vidal4@outloo.es"   # fijo
+PASS  = os.getenv("IQ_PASS")       # solo pones contraseña en Railway Variables
+MONTO = 1.0                        # monto por operación
+EXPIRACION = 3                     # expiración en minutos
+MODO = "PRACTICE"                  # "REAL" o "PRACTICE"
+PAR = "EURUSD"                     # par por defecto
+ALERT_FILE = "alerts.log"          # archivo de señales
+TRADE_LOG  = "trades.log"          # archivo de operaciones
+
+# ===== CONEXIÓN =====
+I_want_money = IQ_Option(EMAIL, PASS)
+I_want_money.connect()
+I_want_money.change_balance(MODO)
+print(f"✅ Bot conectado como {EMAIL} en {MODO}")
+
+# ===== FUNCIÓN PARA OPERAR =====
+def ejecutar_operacion(par, direccion):
+    ok, id = I_want_money.buy(MONTO, par, direccion, EXPIRACION)
+    if ok:
+        msg = f"✔ Operación enviada: {par} {direccion.upper()} {EXPIRACION}m id={id}"
+        print(msg)
+        with open(TRADE_LOG, "a") as f:
+            f.write(f\"{time.strftime('%Y-%m-%d %H:%M:%S')} | {msg}\\n\")
+    else:
+        print("❌ Error al enviar orden")
+
+# ===== LOOP PRINCIPAL =====
+print("⌛ Esperando señales desde alerts.log ...")
+while True:
+    try:
+        if os.path.exists(ALERT_FILE):
+            with open(ALERT_FILE, "r") as f:
+                lineas = f.readlines()
+            if lineas:
+                alerta = lineas[-1].strip()
+                if "CALL" in alerta:
+                    ejecutar_operacion(PAR, "call")
+                elif "PUT" in alerta:
+                    ejecutar_operacion(PAR, "put")
+    except Exception as e:
+        print("⚠ Error leyendo alerta:", e)
+    time.sleep(2)
